@@ -28,7 +28,7 @@ sudo sysctl -p /etc/sysctl.d/99-nas-network.conf
 echo "=== Adding NFS mount to /etc/fstab ==="
 sudo mkdir -p $MOUNT_POINT
 grep -q "$MOUNT_POINT" /etc/fstab && echo "Already in fstab, skipping." || \
-  echo "$NAS_IP:$NAS_EXPORT $MOUNT_POINT nfs rw,hard,intr,rsize=1048576,wsize=1048576,async,nconnect=4,_netdev,auto,nofail,x-systemd.automount,x-systemd.mount-timeout=30 0 0" \
+  echo "$NAS_IP:$NAS_EXPORT $MOUNT_POINT nfs rw,soft,rsize=1048576,wsize=1048576,async,timeo=30,retrans=2,nconnect=4,_netdev,auto,nofail,x-systemd.automount,x-systemd.mount-timeout=30 0 0" \
   | sudo tee -a /etc/fstab
 
 echo "=== Activating automount (no reboot needed) ==="

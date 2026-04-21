@@ -29,7 +29,7 @@ sudo sysctl -p /etc/sysctl.d/99-nas-network.conf
 sudo mkdir -p /mnt/nas-nfs
 
 # 4. Add NFS mount to /etc/fstab (fast boot + on-demand automount)
-echo "198.51.100.102:/srv/nas/share /mnt/nas-nfs nfs rw,hard,intr,rsize=1048576,wsize=1048576,async,nconnect=4,_netdev,auto,nofail,x-systemd.automount,x-systemd.mount-timeout=30 0 0" | sudo tee -a /etc/fstab
+echo "198.51.100.102:/srv/nas/share /mnt/nas-nfs nfs rw,soft,rsize=1048576,wsize=1048576,async,timeo=30,retrans=2,nconnect=4,_netdev,auto,nofail,x-systemd.automount,x-systemd.mount-timeout=30 0 0" | sudo tee -a /etc/fstab
 
 # 5. Activate without rebooting
 sudo systemctl daemon-reload
@@ -46,7 +46,8 @@ After this the share is live at `/mnt/nas-nfs`. Reboot to verify automount survi
 |---|---|
 | `rsize=1048576,wsize=1048576` | 1 MB read/write blocks — critical for throughput |
 | `nconnect=4` | 4 parallel TCP streams to saturate 10GbE |
-| `hard,intr` | Retry on disconnect; allow Ctrl-C to interrupt hung ops |
+| `soft` | NFS client returns an error to the app after timeout instead of blocking indefinitely — prevents file manager hangs when NAS is down |
+| `timeo=30,retrans=2` | ~6 s total before giving up (30 deciseconds × 2 retries); keeps the file manager responsive |
 | `async` | Client-side write buffering — improves write throughput |
 | `_netdev` | Wait for network before attempting mount |
 | `nofail` | Don't block boot if NAS is unreachable |
