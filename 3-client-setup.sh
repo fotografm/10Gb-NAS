@@ -11,6 +11,14 @@ MOUNT_POINT=/mnt/nas-nfs
 echo "=== Installing nfs-common ==="
 sudo apt-get install -y nfs-common
 
+echo "=== System-wide NFS timeout defaults (applies to all NFS mounts) ==="
+sudo tee /etc/nfsmount.conf << 'EOF'
+[ NFSMount_Global_Options ]
+Soft=True
+Timeo=5
+Retrans=1
+EOF
+
 echo "=== TCP tuning ==="
 sudo tee /etc/sysctl.d/99-nas-network.conf << EOF
 net.core.rmem_max = 134217728
@@ -28,7 +36,7 @@ sudo sysctl -p /etc/sysctl.d/99-nas-network.conf
 echo "=== Adding NFS mount to /etc/fstab ==="
 sudo mkdir -p $MOUNT_POINT
 grep -q "$MOUNT_POINT" /etc/fstab && echo "Already in fstab, skipping." || \
-  echo "$NAS_IP:$NAS_EXPORT $MOUNT_POINT nfs rw,soft,rsize=1048576,wsize=1048576,async,timeo=30,retrans=2,nconnect=4,_netdev,auto,nofail,x-systemd.automount,x-systemd.mount-timeout=30 0 0" \
+  echo "$NAS_IP:$NAS_EXPORT $MOUNT_POINT nfs rw,rsize=1048576,wsize=1048576,async,nconnect=4,_netdev,auto,nofail,x-systemd.automount,x-systemd.mount-timeout=3 0 0" \
   | sudo tee -a /etc/fstab
 
 echo "=== Activating automount (no reboot needed) ==="
@@ -36,6 +44,18 @@ sudo systemctl daemon-reload
 AUTOMOUNT_UNIT=$(systemd-escape --path --suffix=automount "$MOUNT_POINT")
 sudo systemctl start "$AUTOMOUNT_UNIT"
 
+echo "=== Setting up Super+E for independent file manager window (Linux Mint / Cinnamon) ==="
+sudo tee /usr/local/bin/nemo-new << 'SCRIPT'
+#!/bin/bash
+dbus-launch --exit-with-session nemo "$@" &
+SCRIPT
+sudo chmod +x /usr/local/bin/nemo-new
+gsettings set org.cinnamon.desktop.keybindings custom-list "['custom0']"
+gsettings set org.cinnamon.desktop.keybindings.custom-keybinding:/org/cinnamon/desktop/keybindings/custom-keybindings/custom0/ name 'New file manager window'
+gsettings set org.cinnamon.desktop.keybindings.custom-keybinding:/org/cinnamon/desktop/keybindings/custom-keybindings/custom0/ command 'nemo-new'
+gsettings set org.cinnamon.desktop.keybindings.custom-keybinding:/org/cinnamon/desktop/keybindings/custom-keybindings/custom0/ binding "['<Super>e']"
+
 echo "=== Done ==="
 echo "NFS share will mount on first access at $MOUNT_POINT"
-echo "Add it to your file manager: open $MOUNT_POINT then Ctrl+D to bookmark"
+echo "Super+E opens an independent file manager window even if the main one is frozen"
+echo "Add share to bookmarks: open $MOUNT_POINT then Ctrl+D"
