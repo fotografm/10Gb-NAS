@@ -28,12 +28,14 @@ sudo sysctl -p /etc/sysctl.d/99-nas-network.conf
 echo "=== Adding NFS mount to /etc/fstab ==="
 sudo mkdir -p $MOUNT_POINT
 grep -q "$MOUNT_POINT" /etc/fstab && echo "Already in fstab, skipping." || \
-  echo "$NAS_IP:$NAS_EXPORT $MOUNT_POINT nfs rw,hard,intr,rsize=1048576,wsize=1048576,async,nconnect=4,_netdev,auto 0 0" \
+  echo "$NAS_IP:$NAS_EXPORT $MOUNT_POINT nfs rw,hard,intr,rsize=1048576,wsize=1048576,async,nconnect=4,_netdev,auto,nofail,x-systemd.automount,x-systemd.mount-timeout=30 0 0" \
   | sudo tee -a /etc/fstab
 
-echo "=== Mounting now ==="
-sudo mount $MOUNT_POINT
+echo "=== Activating automount (no reboot needed) ==="
+sudo systemctl daemon-reload
+AUTOMOUNT_UNIT=$(systemd-escape --path --suffix=automount "$MOUNT_POINT")
+sudo systemctl start "$AUTOMOUNT_UNIT"
 
 echo "=== Done ==="
-echo "NFS share mounted at $MOUNT_POINT"
+echo "NFS share will mount on first access at $MOUNT_POINT"
 echo "Add it to your file manager: open $MOUNT_POINT then Ctrl+D to bookmark"
