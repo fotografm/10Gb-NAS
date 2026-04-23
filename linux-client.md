@@ -96,14 +96,25 @@ D-Bus session so it is completely unaffected by the frozen instance.
 ## Verify throughput
 
 ```bash
-# Read test (1 GB from NAS to /dev/null)
-dd if=/mnt/nas-nfs/testfile bs=1M count=1024 of=/dev/null status=progress
+# Write test — 5 GB to ensure the file exceeds RAM so results reflect NFS, not page cache
+dd if=/dev/zero of=/mnt/nas-nfs/testfile bs=1M count=5120 conv=fsync status=progress
 
-# Write test (1 GB from RAM to NAS)
-dd if=/dev/zero bs=1M count=1024 | dd of=/mnt/nas-nfs/testfile bs=1M status=progress
+# Read test — must use iflag=direct to bypass the client page cache
+# Without it you measure RAM speed (~10 GB/s), not the NFS link
+dd if=/mnt/nas-nfs/testfile of=/dev/null bs=1M iflag=direct status=progress
+
+rm /mnt/nas-nfs/testfile
 ```
 
-Expected: ~1.1 GB/s read, ~900 MB/s+ write on a direct 10GbE link.
+Expected on a direct 10GbE link (MTU 1500, no jumbo frames):
+- Write: ~1.0 GB/s
+- Read:  ~877 MB/s
+
+**Note on the page cache trap:** A naive read test (`dd if=<nas_file> of=/dev/null`)
+re-reads data that the kernel already cached locally during the write. A 1 GB test file
+fits entirely in RAM on most machines, so the read completes at ~10 GB/s from cache —
+this is not NFS throughput. Always use `iflag=direct` and a file larger than your RAM
+for an honest read measurement.
 
 ## File manager bookmark
 
