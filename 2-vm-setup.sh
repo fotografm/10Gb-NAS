@@ -10,7 +10,12 @@ NVME_PART=/dev/nvme0n1p1
 MOUNT=/srv/nas
 SHARE=$MOUNT/share
 SAMBA_USER=user
-ALLOWED_NETS="127. 198.51.100. 192.0.2."
+# Site addresses are not kept in git: give them on the command line or put
+# them in site.env next to this script (copy site.env.example; site.env is ignored).
+[ -f "$(dirname "$0")/site.env" ] && . "$(dirname "$0")/site.env"
+# Samba "hosts allow" prefixes and NFS export networks of your LANs:
+ALLOWED_NETS=${ALLOWED_NETS:-"127. 192.0.2."}
+NFS_NETS=${NFS_NETS:-"192.0.2.0/24"}
 
 echo "=== Installing packages ==="
 sudo apt-get update
@@ -54,8 +59,8 @@ sudo smbpasswd -a $SAMBA_USER
 sudo systemctl enable --now smbd nmbd avahi-daemon
 
 echo "=== NFS ==="
-echo "$SHARE 198.51.100.0/24(rw,async,no_subtree_check,no_root_squash)" | sudo tee /etc/exports
-echo "$SHARE 192.0.2.0/24(rw,async,no_subtree_check,no_root_squash)" | sudo tee -a /etc/exports
+: | sudo tee /etc/exports >/dev/null
+for net in $NFS_NETS; do echo "$SHARE $net(rw,async,no_subtree_check,no_root_squash)" | sudo tee -a /etc/exports; done
 sudo sed -i 's/^RPCNFSDCOUNT=.*/RPCNFSDCOUNT=16/' /etc/default/nfs-kernel-server
 sudo systemctl enable --now nfs-kernel-server
 sudo exportfs -ra

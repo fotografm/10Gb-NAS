@@ -22,3 +22,11 @@ Achieves ~1.1 GB/s read and write over 10GbE.
 - nconnect=4 NFS mount option opens 4 parallel TCP streams to saturate 10GbE
 - Client TCP buffers must be tuned (default rmem_max of ~200KB kills read throughput)
 - SMB3-only Samba kept alongside NFS for Windows clients and file manager browsing
+
+## Site addresses
+
+No real IP addresses are kept in this repository: the examples use the
+documentation ranges 192.0.2.x / 198.51.100.x / 203.0.113.x. Give your own
+addresses on the command line, or copy `site.env.example` to `site.env` next
+to the scripts and fill it in once. `site.env` is listed in `.gitignore`, so it
+never ends up in git.
